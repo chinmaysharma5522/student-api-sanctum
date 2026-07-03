@@ -1,6 +1,7 @@
 <?php
 
 namespace App\Models;
+use App\Models\Student;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
@@ -30,4 +31,9 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+
+    public function students()
+{
+    return $this->hasMany(Student::class);
+}
 }

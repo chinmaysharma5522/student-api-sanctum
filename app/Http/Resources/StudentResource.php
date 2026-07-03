@@ -14,6 +14,7 @@ class StudentResource extends JsonResource
             'name'       => $this->name,
             'email'      => $this->email,
             'course'     => $this->course,
+            'created_by' => $this->user->name,
             'created_at' => $this->created_at->format('d M Y'),
         ];
     }
