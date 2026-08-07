@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use App\Http\Requests\StoreStudentRequest;
 use App\Http\Requests\UpdateStudentRequest;
 use App\Http\Resources\StudentResource;
+use App\Helpers\ApiResponse;
 
 class StudentController extends Controller
 {
@@ -44,6 +45,6 @@ class StudentController extends Controller
     public function destroy(Student $student)
     {
         $this->service->delete($student);
-        return response()->json(['message' => 'Student deleted successfully']);
+        return ApiResponse::success(null, 'Student deleted successfully');
     }
 }

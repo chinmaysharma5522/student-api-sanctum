@@ -1,58 +1,238 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Student API — Sanctum
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A RESTful Student Management API built with Laravel and Laravel Sanctum. Authenticated users can register, log in, and manage their own students through a fully token-protected API. The project follows the Service Repository Pattern and demonstrates Events, Listeners, Queued Jobs, and Feature Testing.
 
-## About Laravel
+## Features
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- Token-based authentication with Laravel Sanctum
+- Full CRUD for students, scoped to the authenticated user
+- Data isolation — each user only sees and manages their own students
+- Service Repository Pattern for separation of concerns
+- Form Request validation for all inputs
+- API Resources for consistent, controlled JSON responses
+- Event-driven architecture — a `StudentCreated` event fires on creation, logged by a listener
+- Queued welcome emails sent asynchronously via a background job
+- Global exception handling for clean, consistent API error responses
+- Feature test coverage for authentication, CRUD, and validation
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Tech Stack
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- **Framework:** Laravel
+- **Authentication:** Laravel Sanctum
+- **Database:** MySQL
+- **Queue Driver:** Database
+- **Mail Testing:** Mailtrap
 
-## Learning Laravel
+## Architecture
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+The project follows a layered Service Repository Pattern:
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```
+Request
+  → Middleware (auth:sanctum)
+    → Form Request (validation)
+      → Controller (HTTP only)
+        → Service (business logic, events, jobs)
+          → Repository (database queries)
+            → Model / Database
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+- **Controller** — receives the HTTP request and returns the response. Contains no business logic.
+- **Service** — orchestrates business logic, fires events, and dispatches jobs.
+- **Repository** — the only layer that talks to the database.
+- **Form Requests** — validate and authorize incoming data before it reaches the controller.
+- **API Resources** — shape and format the JSON returned to the client, hiding internal fields.
 
-## Contributing
+## Project Structure
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```
+app/
+├── Http/
+│   ├── Controllers/     → AuthController, StudentController
+│   ├── Requests/        → RegisterRequest, LoginRequest, StoreStudentRequest, UpdateStudentRequest
+│   └── Resources/       → StudentResource
+├── Models/               → User, Student
+├── Services/             → StudentService
+├── Repositories/         → StudentRepository
+├── Events/               → StudentCreated
+├── Listeners/             → LogStudentCreated
+├── Jobs/                  → SendWelcomeEmail
+├── Mail/                  → WelcomeStudentMail
+└── Helpers/                → ApiResponse
 
-## Code of Conduct
+database/
+├── migrations/            → users, students, personal_access_tokens
+└── factories/              → StudentFactory
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+tests/
+└── Feature/                → StudentTest
+```
 
-## Security Vulnerabilities
+## Setup
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+### 1. Clone and install dependencies
+
+```bash
+git clone <repository-url>
+cd student-api-sanctum
+composer install
+```
+
+### 2. Environment configuration
+
+```bash
+cp .env.example .env
+php artisan key:generate
+```
+
+Update the following in `.env`:
+
+```env
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=student_api
+DB_USERNAME=root
+DB_PASSWORD=
+
+MAIL_MAILER=smtp
+MAIL_HOST=sandbox.smtp.mailtrap.io
+MAIL_PORT=2525
+MAIL_USERNAME=your_mailtrap_username
+MAIL_PASSWORD=your_mailtrap_password
+```
+
+### 3. Database
+
+Create a database named `student_api`, then run:
+
+```bash
+php artisan migrate
+```
+
+### 4. Run the application
+
+In one terminal, start the server:
+
+```bash
+php artisan serve
+```
+
+In a second terminal, start the queue worker (required for the welcome email job to send):
+
+```bash
+php artisan queue:work
+```
+
+The API will be available at `http://localhost:8000/api`.
+
+## API Endpoints
+
+### Authentication (public)
+
+| Method | Endpoint         | Description                          |
+|--------|------------------|---------------------------------------|
+| POST   | `/api/register`  | Register a new user, returns a token |
+| POST   | `/api/login`     | Log in, returns a fresh token        |
+
+### Authentication (protected)
+
+Requires `Authorization: Bearer <token>` header.
+
+| Method | Endpoint       | Description                                   |
+|--------|----------------|------------------------------------------------|
+| POST   | `/api/logout`  | Invalidate the current session's token         |
+
+### Students (protected)
+
+Requires `Authorization: Bearer <token>` header. Every response is scoped to the authenticated user.
+
+| Method | Endpoint              | Description                          |
+|--------|-----------------------|----------------------------------------|
+| GET    | `/api/students`       | List all students created by the user |
+| POST   | `/api/students`       | Create a new student                  |
+| GET    | `/api/students/{id}`  | Retrieve a single student              |
+| PUT    | `/api/students/{id}`  | Update a student (partial update supported) |
+| DELETE | `/api/students/{id}`  | Delete a student                       |
+
+## Example Requests
+
+**Register**
+```json
+POST /api/register
+{
+    "name": "Chinmay Sharma",
+    "email": "chinmay@test.com",
+    "password": "password123",
+    "password_confirmation": "password123"
+}
+```
+
+**Create a student**
+```json
+POST /api/students
+Authorization: Bearer <token>
+
+{
+    "name": "Aarav Shah",
+    "email": "aarav@test.com",
+    "course": "Laravel Advanced"
+}
+```
+
+**Update a student (partial update)**
+```json
+PUT /api/students/1
+Authorization: Bearer <token>
+
+{
+    "course": "Laravel Expert"
+}
+```
+
+## Status Codes
+
+| Code | Meaning                          |
+|------|-----------------------------------|
+| 200  | Success (GET, PUT, DELETE)        |
+| 201  | Resource created (POST)            |
+| 401  | Missing or invalid token           |
+| 403  | Authenticated but not authorized   |
+| 404  | Resource not found                 |
+| 422  | Validation failed                  |
+
+## Testing
+
+Run the feature test suite:
+
+```bash
+php artisan test
+```
+
+Tests cover:
+- Authenticated user can create a student
+- Unauthenticated requests are rejected
+- Authenticated user only sees their own students
+- Validation rejects missing required fields
+
+## Background Processing
+
+When a student is created:
+
+1. The student is saved via the repository.
+2. A `StudentCreated` event is fired.
+3. `LogStudentCreated` listener writes an entry to `storage/logs/laravel.log`.
+4. A `SendWelcomeEmail` job is dispatched to the queue.
+5. The queue worker (`php artisan queue:work`) picks up the job and sends the welcome email via Mailtrap, without blocking the API response.
+
+## Known Limitations & Future Improvements
+
+- No eager loading on the `user` relationship in `StudentResource`, resulting in an N+1 query on the student index endpoint.
+- No ownership check on `show()` — any authenticated user can view another user's student by ID. This should be addressed with a Laravel Policy.
+- No pagination on the student index endpoint.
+- No rate limiting on authentication routes.
+- No soft deletes — deleted students cannot currently be recovered.
 
 ## License
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+This project is open-sourced for educational purposes.
